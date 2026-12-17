@@ -14,6 +14,7 @@ import {
   normalizePhone,
 } from "../utils/helpers.js";
 import { sendOtpSms } from "../services/sms.service.js";
+import { notify } from "../services/notify.service.js";
 import {
   getTrustScore,
   getTrustBand,
@@ -291,7 +292,7 @@ router.post(
               { $set: { "members.$.userId": user._id } }
             );
           }
-          await Notification.create({
+          await notify({
             userId: user._id,
             type: "invite",
             title: "Group invitation",
