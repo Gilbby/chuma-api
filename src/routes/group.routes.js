@@ -875,7 +875,7 @@ router.post(
 
     // Notification (if the invitee already has an account)
     if (invited) {
-      await Notification.create({
+      await notify({
         userId: invited._id,
         type: "invite",
         title: "Group invitation",
@@ -951,7 +951,7 @@ router.post(
     );
 
     if (invited) {
-      await Notification.create({
+      await notify({
         userId: invited._id,
         type: "invite",
         title: "Group invitation",
@@ -1077,7 +1077,7 @@ router.post(
     if (chairId && String(chairId) !== String(req.userId)) {
       const roleSuffix =
         member.role && member.role !== "Member" ? ` as ${member.role}` : "";
-      await Notification.create({
+      await notify({
         userId: chairId,
         type: "invite_accepted",
         title: "Invitation accepted",
@@ -1140,7 +1140,7 @@ router.post(
     // they sit waiting on someone who has already said no.
     const chairId = group.governance?.chairpersonUserId;
     if (chairId && String(chairId) !== String(req.userId)) {
-      await Notification.create({
+      await notify({
         userId: chairId,
         type: "governance",
         title: "Invitation declined",
@@ -1213,15 +1213,15 @@ router.post(
       (m) => m.status === "active" && m.userId && ADMIN_ROLES.includes(m.role)
     );
     if (admins.length > 0) {
-      await Notification.insertMany(
-        admins.map((m) => ({
-          userId: m.userId,
+      await notifyAll(
+        admins.map((m) => m.userId),
+        {
           type: "join_request",
           title: "Request to join",
           body: `${req.user.name} asked to join ${group.name}. Approve or decline it on the group's members tab.`,
           groupId: group._id,
           groupName: group.name,
-        }))
+        }
       );
 
       // And by SMS, so a request doesn't sit unseen until an admin next opens
@@ -1364,7 +1364,7 @@ router.post(
     if (result.modifiedCount === 0)
       return res.status(409).json({ error: "This request has already been handled" });
 
-    await Notification.create({
+    await notify({
       userId: user._id,
       type: "join_request",
       title: "Request approved",
@@ -1400,7 +1400,7 @@ router.post(
     if (result.modifiedCount === 0)
       return res.status(409).json({ error: "This request has already been handled" });
 
-    await Notification.create({
+    await notify({
       userId: request.userId,
       type: "join_request",
       title: "Request declined",

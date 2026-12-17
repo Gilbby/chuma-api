@@ -211,6 +211,14 @@ export const config = {
     smsEnabled: bool(process.env.SMS_ENABLED, false),
   },
 
+  // Push notifications through Expo's push service (push.service.js). Free, so
+  // on by default: with no registered devices it does nothing. The access token
+  // is only needed if "enhanced push security" is turned on for the Expo project.
+  push: {
+    enabled: bool(process.env.PUSH_ENABLED, true),
+    expoAccessToken: process.env.EXPO_PUSH_ACCESS_TOKEN || "",
+  },
+
   pawapay: {
     baseUrl: process.env.PAWAPAY_BASE_URL || "https://api.sandbox.pawapay.io",
     apiToken: process.env.PAWAPAY_API_TOKEN || "",

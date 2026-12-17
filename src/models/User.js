@@ -72,9 +72,28 @@ const userSchema = new Schema(
 
     // Trust score is computed, but we cache the last value
     trustScore: { type: Number, default: 70 },
+
+    // Expo push tokens for the devices this account is signed in on (see
+    // push.service.js). One per device; a token moves to whichever account
+    // registered it last, so a shared phone only gets the current user's
+    // alerts. Hidden by default so it never rides along in /auth/me.
+    pushTokens: {
+      type: [
+        {
+          _id: false,
+          token: { type: String, required: true },
+          platform: { type: String }, // "android" | "ios"
+          updatedAt: { type: Date, default: Date.now },
+        },
+      ],
+      select: false,
+    },
   },
   { timestamps: true }
 );
+
+// Finding (and evicting) a token's previous owner when it re-registers
+userSchema.index({ "pushTokens.token": 1 }, { sparse: true });
 
 export const User = mongoose.model("User", userSchema);
 export default User;

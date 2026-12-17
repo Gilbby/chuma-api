@@ -1,10 +1,12 @@
 import { Notification } from "../models/Notification.js";
 import { User } from "../models/User.js";
 import { sendSms } from "./sms.service.js";
+import { sendPush } from "./push.service.js";
 import { normalizePhone } from "../utils/helpers.js";
 
 /**
- * In-app notification plus an optional SMS, from one call.
+ * In-app notification, a push to the member's phones, and an optional SMS,
+ * from one call.
  *
  * Every notify site already writes a Notification row, which the member sees
  * when they next open their inbox. That is enough for "your invite was
@@ -16,6 +18,9 @@ import { normalizePhone } from "../utils/helpers.js";
  * blanket-on. A failed send never breaks the action that triggered it. The
  * Notification row is the source of truth and the SMS is only a nudge, so a
  * dead AfricasTalking key must not roll back a confirmed cash receipt.
+ *
+ * Push (push.service.js) is free, so it goes out for every notification. Like
+ * SMS it is best-effort and never throws.
  *
  * `smsText` is separate from `body` on purpose. The in-app body can run long
  * and lean on context the screen already shows; an SMS arrives alone and is
@@ -51,6 +56,19 @@ async function smsBlast(userIds, text) {
   }
 }
 
+/** What the app needs to route a tapped push; the inbox holds the rest. */
+function pushPayload(fields, notificationId) {
+  return {
+    title: fields.title,
+    body: fields.body,
+    data: {
+      type: fields.type,
+      ...(notificationId ? { notificationId: String(notificationId) } : {}),
+      ...(fields.groupId ? { groupId: String(fields.groupId) } : {}),
+    },
+  };
+}
+
 /**
  * Notify one member.
  * @param {object} opts Notification fields, plus:
@@ -59,7 +77,10 @@ async function smsBlast(userIds, text) {
  */
 export async function notify({ sms = false, smsText, ...fields }) {
   const row = await Notification.create(fields);
-  if (sms) await smsBlast([fields.userId], smsText || fields.body);
+  await Promise.all([
+    sendPush([fields.userId], pushPayload(fields, row._id)),
+    sms ? smsBlast([fields.userId], smsText || fields.body) : null,
+  ]);
   return row;
 }
 
@@ -74,7 +95,10 @@ export async function notifyAll(userIds, { sms = false, smsText, ...fields }) {
   const rows = await Notification.insertMany(
     ids.map((userId) => ({ ...fields, userId }))
   );
-  if (sms) await smsBlast(ids, smsText || fields.body);
+  await Promise.all([
+    sendPush(ids, pushPayload(fields)),
+    sms ? smsBlast(ids, smsText || fields.body) : null,
+  ]);
   return rows;
 }
 

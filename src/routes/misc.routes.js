@@ -32,6 +32,11 @@ import {
 } from "../services/pawapay.service.js";
 import { issuePenalty } from "../services/penalty.service.js";
 import { raiseCashReceipt } from "../services/cashReceipt.service.js";
+import {
+  registerPushToken,
+  unregisterPushToken,
+  isExpoPushToken,
+} from "../services/push.service.js";
 import { confirmManualPayout } from "../services/manualPayout.service.js";
 import {
   rejectIfMobileMoneyHeld,
@@ -509,6 +514,40 @@ router.patch(
       { read: true }
     );
     res.json({ message: "All marked read" });
+  })
+);
+
+/**
+ * POST /api/notifications/push-token (auth) { token, platform }
+ * Registers this device for push. Called by the app on every launch, so it
+ * also refreshes a token the OS has rotated.
+ */
+router.post(
+  "/notifications/push-token",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const { token, platform } = req.body || {};
+    if (!isExpoPushToken(token))
+      return res.status(400).json({ error: "A valid Expo push token is required" });
+    const os = ["android", "ios"].includes(platform) ? platform : undefined;
+    await registerPushToken(req.userId, token, os);
+    res.json({ message: "Push token registered" });
+  })
+);
+
+/**
+ * DELETE /api/notifications/push-token (auth) { token }
+ * Sign-out: this device stops getting this account's alerts.
+ */
+router.delete(
+  "/notifications/push-token",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const { token } = req.body || {};
+    if (typeof token !== "string" || !token)
+      return res.status(400).json({ error: "token is required" });
+    await unregisterPushToken(req.userId, token);
+    res.json({ message: "Push token removed" });
   })
 );
 
